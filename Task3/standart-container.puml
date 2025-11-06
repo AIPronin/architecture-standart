@@ -1,0 +1,70 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title "Банк стандарт. Схема концептуальной архитектуры открытия депозитов для MVP. Диаграмма контейнеров"
+
+Person(user, "Клиент банка")
+Person(viewer, "Посетители сайта")
+Person(сс_user, "Сотрудники кол-центра")
+Person(front_office, "Менеджеры фронт-офиса")
+Person(back_office_deposit, "Сотрудники депозитного отдела")
+
+
+System_Boundary(abs, "АБС", "Автоматизированная банковская система") {
+    Container(absfrontend, "Фронтенд АБС", "Delphi\Desktop client", "Десктопное приложение АБС")
+    ContainerDb(absDB, "БД АБС", "Oracle", "Хранилище данных АБС")
+}
+System_Boundary(ibank, "Интернет-банк", "Система для работы клиентов банка") {
+    Container(gtm, "Балансировщик трафика между ЦОД", "Global Traffic Manager", "Выполняет балансировку трафика между цод по определенному алгоритму")
+    Container(ibfrontend, "Фронтенд интернет-банка", "HTML, CSS, JavaScript", "Клиентское приложение интернет-банка")
+    Container(AGW, "API Gateway", "Kong", "Перенаправление запросов к API. Проверка аутентификации.")
+    Container(backend, "Интернет-банк, монолит", "ASP.NET MVC 4.5", "Управляет данными пользователя. Отвечает за регистрацию и профиль пользователя")
+    ContainerDb(ibDB, "БД интернет-банка", "MS SQL", "Хранилище данных интернет-банка")
+
+    System_Boundary(deposit, "Система управления депозитами", "Система управления депозитами") {
+         Container(depositBackend, "Система управления депозитами", "Java, Spring boot", "Отвечает за функциональность связанную с оформлением депозитов")
+         ContainerQueue(queue, "Брокер сообщений", "Kafka", "Позволяет производить асинхронный обмен данными")
+         ContainerDb(depositDB, "БД системы управления депозитами", "PostgreSQL", "Хранилище данных интернет-банка")
+    }
+}
+System(сс, "Система кол-центра", "Система для работы сотрудников кол-центра банка")
+System(sms_gw, "СМС-шлюз телеком-оператора", "Внутренний шлюз для взаимодействия с телеком-оператором")
+System(site, "Сайт", "Веб-сайт для информирования пользователей")
+
+
+System_Ext(telecom, "Телеком-оператор", "Внешний оператор по отправке СМС")
+
+Rel_D(сс_user, сс, "Работа с обращениями", "Веб-интерфейс")
+Rel_D(сс, absfrontend, "Передача обращений из кол-центра", "API")
+
+
+Rel_D(front_office, absfrontend, "Создание депозита. Загрузка документов", "Веб-интерфейс")
+Rel_D(back_office_deposit, absfrontend, "Обработка заявок", "Веб-интерфейс")
+
+Rel_D(viewer, site, "Просмотр вариантов депозита. Возможность оставить заявку на депозит", "Веб-интерфейс")
+Rel_D(site, сс, "Передача заявок", "API")
+Rel_D(depositBackend, sms_gw, "Отправка СМС", "API")
+
+
+Rel_D(user, gtm, "Выбор и открытие депозита", "Веб-интерфейс/HTTPS")
+Rel_D(gtm, ibfrontend, "Балансировка запросов между ЦОД", "HTTPS")
+Rel_D(ibfrontend, AGW, "Запросы от клиента", "HTTPS/API")
+Rel_D(AGW, backend, "Перенаправление запросов", "HTTPS/API")
+Rel_U(backend, ibDB, "Сохранение данных", "SQL")
+Rel_D(AGW, depositBackend, "Перенаправление запросов", "HTTPS/API")
+Rel_R(depositBackend, depositDB, "Сохранение данных", "jdbc")
+Rel_R(depositBackend, queue, "Обмен данными", "kafka")
+Rel_D(backend, queue, "Обмен данными", "kafka")
+Rel_L(abs, queue, "Обмен данными", "kafka")
+
+Rel_D(absfrontend, absDB, "Обмен данными", "kafka")
+Rel_D(backend, absDB, "Обмен данными", "PL-SQL")
+Rel_L(depositBackend, absDB, "Обмен данными", "PL-SQL")
+
+
+Rel_D(abs, sms_gw, "Отправка СМС", "API")
+Rel_D(sms_gw, telecom, "Отправка СМС", "API")
+
+SHOW_LEGEND()
+LAYOUT_TOP_DOWN()
+@enduml
